@@ -2,6 +2,9 @@
 
 ## Status
 
+Tested on bay (all 8 cases plus MQTT pass). One bug found and fixed in a second commit: `[S]` state lines filled `connection`; the tool now passes `no_states`.
+
+
 - Code: branch `mcp-get-logs` on https://github.com/gcormier/device-builder (one commit, "Add get_logs MCP tool", on top of upstream main 924c2b9).
 - Tested so far: unit tests (17 new, 1453 MCP/devices total pass), ruff/mypy/codespell/pre-commit, and a fake log subprocess run through the real `stream_subprocess` path (filters, `max_lines` early stop, duration timeout, child process killed).
 - NOT tested: against a real ESPHome install or a real device. That is what this handoff is for.
@@ -32,7 +35,7 @@ sudo rsync -a --exclude .esphome /docker/esphome/ /tmp/esphome-logtest/
 ### 2. Start the test container
 
 ```bash
-docker run -d --name esphome-logtest -p 6053:6052 -e TZ=America/Toronto -v /tmp/esphome-logtest:/config ghcr.io/esphome/esphome
+docker run -d --name esphome-logtest --network bay_default -p 6053:6052 -e TZ=America/Toronto -v /tmp/esphome-logtest:/config ghcr.io/esphome/esphome
 ```
 
 ### 3. Install the branch into it
@@ -49,7 +52,7 @@ Then install the branch over it (zip URL, so the image needs no git):
 docker exec esphome-logtest pip install --no-deps --force-reinstall https://github.com/gcormier/device-builder/archive/refs/heads/mcp-get-logs.zip
 ```
 
-If `pip` is missing, use `uv pip install --system --no-deps --force-reinstall <same URL>`. `--no-deps` keeps the image's pinned frontend and esphome. If the dashboard then fails to start because of a dependency mismatch, rerun without `--no-deps`.
+If `pip` is missing, use `uv pip install --system --no-deps --force-reinstall <same URL>`. `--no-deps` keeps the image's pinned frontend and esphome. Also install the frontend the branch pins: `esphome-device-builder-frontend==0.1.402`.
 
 ```bash
 docker restart esphome-logtest
@@ -85,7 +88,7 @@ logs() { curl -s http://192.168.1.33:6053/api/mcp -H 'Content-Type: application/
 After each of 1, 4 and 5, confirm no `esphome logs` process is left behind:
 
 ```bash
-docker exec esphome-logtest sh -c 'ps aux | grep "[e]sphome.*logs" || echo none'
+docker exec esphome-logtest sh -c 'for f in /proc/[0-9]*/cmdline; do tr "\0" " " < $f | grep -q "esphome.* logs " && echo $f; done; echo done'
 ```
 
 Also check the MCP call doesn't block the dashboard: while test 4 runs, open http://192.168.1.33:6053 and confirm the UI responds.
@@ -97,11 +100,7 @@ Things worth noting for the PR if they show up:
 
 ### 6. Optional: through agentgateway
 
-Only if direct tests pass. Temporarily point the gateway's `esphome` target in `/docker/agentgateway/config.yaml` at `http://192.168.1.33:6053/api/mcp`, then restart:
-
-```bash
-docker compose -f /home/greg/bay/docker-compose.mcp.yml restart agentgateway
-```
+Only if direct tests pass. Temporarily point the gateway's `esphome` target in `/docker/agentgateway/config.yaml` at `http://192.168.1.33:6053/api/mcp`, (it hot-reloads). agentgateway cuts upstream calls at 10 s unless the target sets `policies: {http: {requestTimeout: 330s}}`.
 
 Call `esphome_get_logs` from a Claude session with `duration` 60 to see whether the gateway has a per-request timeout shorter than that. Point it back at 6052 afterwards.
 
