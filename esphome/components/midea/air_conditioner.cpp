@@ -9,6 +9,10 @@
 
 namespace esphome::midea::ac {
 
+// Setpoint range accepted by the appliance, in degrees Celsius
+static constexpr float MIN_TARGET_TEMPERATURE = 16.0f;
+static constexpr float MAX_TARGET_TEMPERATURE = 30.0f;
+
 static void set_sensor(Sensor *sensor, float value) {
   if (sensor != nullptr && (!sensor->has_state() || sensor->get_raw_state() != value))
     sensor->publish_state(value);
@@ -75,8 +79,18 @@ void AirConditioner::on_status_change() {
 void AirConditioner::control(const ClimateCall &call) {
   dudanov::midea::ac::Control ctrl{};
   auto target_temp_val = call.get_target_temperature();
-  if (target_temp_val.has_value())
-    ctrl.targetTemp = *target_temp_val;
+  if (target_temp_val.has_value()) {
+    const float requested = *target_temp_val;
+    if (!std::isfinite(requested)) {
+      ESP_LOGW(Constants::TAG, "Ignoring non-finite target temperature: %f", requested);
+    } else {
+      const float clamped = esphome::clamp(requested, MIN_TARGET_TEMPERATURE, MAX_TARGET_TEMPERATURE);
+      if (clamped != requested) {
+        ESP_LOGW(Constants::TAG, "Target temperature %.1f out of range, clamped to %.1f", requested, clamped);
+      }
+      ctrl.targetTemp = clamped;
+    }
+  }
   auto swing_mode_val = call.get_swing_mode();
   if (swing_mode_val.has_value())
     ctrl.swingMode = Converters::to_midea_swing_mode(*swing_mode_val);
