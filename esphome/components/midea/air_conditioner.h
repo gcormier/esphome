@@ -61,6 +61,9 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   ClimateSwingModeMask supported_swing_modes_{};
   ClimatePresetMask supported_presets_{};
   bool frost_protection_set_{false};
+  // Fallback state of the last status update, so the fallback is logged once per transition
+  bool preset_fallback_logged_{false};
+  const char *fan_fallback_logged_{nullptr};
   DisplayControl display_control_{DisplayControl::DISPLAY_CONTROL_AUTO};
 };
 

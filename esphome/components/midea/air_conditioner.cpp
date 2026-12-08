@@ -56,20 +56,51 @@ void AirConditioner::on_status_change() {
   update_property(this->swing_mode, swing_mode, need_publish);
   // Preset
   auto preset = this->base_.getPreset();
+  bool preset_fallback = false;
   if (Converters::is_custom_midea_preset(preset)) {
-    if (this->set_custom_preset_(Converters::to_custom_climate_preset(preset)))
-      need_publish = true;
+    const char *custom_preset = Converters::to_custom_climate_preset(preset);
+    if (this->find_custom_preset_(custom_preset) != nullptr) {
+      if (this->set_custom_preset_(custom_preset))
+        need_publish = true;
+    } else {
+      // Not configured as a custom preset: publish NONE instead of keeping the previous preset
+      preset_fallback = true;
+      if (!this->preset_fallback_logged_) {
+        ESP_LOGD(Constants::TAG, "Appliance reports preset '%s' which is not configured, publishing NONE",
+                 custom_preset);
+      }
+      if (this->set_preset_(ClimatePreset::CLIMATE_PRESET_NONE))
+        need_publish = true;
+    }
   } else if (this->set_preset_(Converters::to_climate_preset(preset))) {
     need_publish = true;
   }
+  this->preset_fallback_logged_ = preset_fallback;
   // Fan mode
   auto fan_mode = this->base_.getFanMode();
+  const char *fan_fallback = nullptr;
   if (Converters::is_custom_midea_fan_mode(fan_mode)) {
-    if (this->set_custom_fan_mode_(Converters::to_custom_climate_fan_mode(fan_mode)))
-      need_publish = true;
+    const char *custom_fan_mode = Converters::to_custom_climate_fan_mode(fan_mode);
+    if (this->find_custom_fan_mode_(custom_fan_mode) != nullptr) {
+      if (this->set_custom_fan_mode_(custom_fan_mode))
+        need_publish = true;
+    } else {
+      // Not configured as a custom fan mode: publish the closest standard fan mode instead of keeping the
+      // previous one
+      const ClimateFanMode fallback =
+          fan_mode == MideaFanMode::FAN_SILENT ? ClimateFanMode::CLIMATE_FAN_LOW : ClimateFanMode::CLIMATE_FAN_HIGH;
+      fan_fallback = custom_fan_mode;
+      if (this->fan_fallback_logged_ != fan_fallback) {
+        ESP_LOGD(Constants::TAG, "Appliance reports fan mode '%s' which is not configured, publishing %s",
+                 custom_fan_mode, LOG_STR_ARG(climate::climate_fan_mode_to_string(fallback)));
+      }
+      if (this->set_fan_mode_(fallback))
+        need_publish = true;
+    }
   } else if (this->set_fan_mode_(Converters::to_climate_fan_mode(fan_mode))) {
     need_publish = true;
   }
+  this->fan_fallback_logged_ = fan_fallback;
   if (need_publish)
     this->publish_state();
   set_sensor(this->outdoor_temperature_sensor_, this->base_.getOutdoorTemp());
