@@ -4,3 +4,15 @@ climate:
     name: Midea Climate UART Only
     autoconf: true
     display_control: UART
+    follow_me_control: UART
+    follow_me_sensor: room_temperature
+    follow_me_interval: 90s
+    follow_me_active:
+      name: Follow Me Active
+
+sensor:
+  - platform: template
+    id: room_temperature
+    name: Room Temperature
+    lambda: return 21.5;
+    update_interval: 30s

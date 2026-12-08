@@ -1,6 +1,13 @@
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import climate, remote_base, remote_transmitter, sensor, uart
+from esphome.components import (
+    binary_sensor,
+    climate,
+    remote_base,
+    remote_transmitter,
+    sensor,
+    uart,
+)
 from esphome.components.climate import (
     CLIMATE_MODES,
     CLIMATE_PRESETS,
@@ -41,15 +48,20 @@ from esphome.types import ConfigType
 
 CODEOWNERS = ["@dudanov"]
 DEPENDENCIES = ["climate", "uart"]
-AUTO_LOAD = ["sensor"]
+AUTO_LOAD = ["sensor", "binary_sensor"]
 CONF_POWER_USAGE = "power_usage"
 CONF_HUMIDITY_SETPOINT = "humidity_setpoint"
 CONF_DISPLAY_CONTROL = "display_control"
 CONF_POWER_FORMAT = "power_format"
+CONF_FOLLOW_ME_CONTROL = "follow_me_control"
+CONF_FOLLOW_ME_SENSOR = "follow_me_sensor"
+CONF_FOLLOW_ME_INTERVAL = "follow_me_interval"
+CONF_FOLLOW_ME_ACTIVE = "follow_me_active"
 midea_ac_ns = cg.esphome_ns.namespace("midea").namespace("ac")
 AirConditioner = midea_ac_ns.class_("AirConditioner", climate.Climate, cg.Component)
 Capabilities = midea_ac_ns.namespace("Constants")
 DisplayControl = midea_ac_ns.enum("DisplayControl", is_class=True)
+FollowMeControl = midea_ac_ns.enum("FollowMeControl", is_class=True)
 PowerFormat = (
     cg.global_ns.namespace("dudanov").namespace("midea").namespace("ac").enum("PowerFormat")
 )
@@ -92,12 +104,18 @@ DISPLAY_CONTROLS = DisplayControl.options(
     "UART", "AUTO", "IR", prefix="DISPLAY_CONTROL_"
 )
 
+# How midea_ac.follow_me reaches the appliance. AUTO: IR when a transmitter is configured, else UART
+FOLLOW_ME_CONTROLS = FollowMeControl.options(
+    "UART", "AUTO", "IR", prefix="FOLLOW_ME_CONTROL_"
+)
+
 validate_modes = cv.enum(ALLOWED_CLIMATE_MODES, upper=True)
 validate_presets = cv.enum(ALLOWED_CLIMATE_PRESETS, upper=True)
 validate_swing_modes = cv.enum(ALLOWED_CLIMATE_SWING_MODES, upper=True)
 validate_custom_fan_modes = cv.enum(CUSTOM_FAN_MODES, upper=True)
 validate_custom_presets = cv.enum(CUSTOM_PRESETS, upper=True)
 validate_display_control = cv.enum(DISPLAY_CONTROLS, upper=True)
+validate_follow_me_control = cv.enum(FOLLOW_ME_CONTROLS, upper=True)
 
 
 def validate_display_control_with_transmitter(config: ConfigType) -> ConfigType:
@@ -105,6 +123,15 @@ def validate_display_control_with_transmitter(config: ConfigType) -> ConfigType:
     if config.get(CONF_DISPLAY_CONTROL) == "IR" and CONF_TRANSMITTER_ID not in config:
         raise cv.Invalid(
             f"'{CONF_DISPLAY_CONTROL}: IR' requires '{CONF_TRANSMITTER_ID}' to be set"
+        )
+    return config
+
+
+def validate_follow_me_control_with_transmitter(config: ConfigType) -> ConfigType:
+    """`follow_me_control: IR` needs a `remote_transmitter` to send through; UART and AUTO do not."""
+    if config.get(CONF_FOLLOW_ME_CONTROL) == "IR" and CONF_TRANSMITTER_ID not in config:
+        raise cv.Invalid(
+            f"'{CONF_FOLLOW_ME_CONTROL}: IR' requires '{CONF_TRANSMITTER_ID}' to be set"
         )
     return config
 
@@ -122,6 +149,19 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_BEEPER, default=False): cv.boolean,
             cv.Optional(CONF_AUTOCONF, default=True): cv.boolean,
             cv.Optional(CONF_DISPLAY_CONTROL, default="AUTO"): validate_display_control,
+            cv.Optional(
+                CONF_FOLLOW_ME_CONTROL, default="AUTO"
+            ): validate_follow_me_control,
+            # Room temperature source reported to the appliance over UART (Follow Me)
+            cv.Optional(CONF_FOLLOW_ME_SENSOR): cv.use_id(sensor.Sensor),
+            # The appliance drops Follow Me about 7 minutes after the last report
+            cv.Optional(CONF_FOLLOW_ME_INTERVAL, default="60s"): cv.All(
+                cv.positive_time_period_milliseconds,
+                cv.Range(max=cv.TimePeriod(minutes=5)),
+            ),
+            cv.Optional(CONF_FOLLOW_ME_ACTIVE): binary_sensor.binary_sensor_schema(
+                icon="mdi:home-thermometer-outline"
+            ),
             cv.Optional(CONF_POWER_FORMAT, default="BCD"): cv.enum(
                 POWER_FORMATS, upper=True
             ),
@@ -160,6 +200,7 @@ CONFIG_SCHEMA = cv.All(
     .extend(uart.UART_DEVICE_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA),
     validate_display_control_with_transmitter,
+    validate_follow_me_control_with_transmitter,
     cv.only_on(
         [
             PLATFORM_ESP32,
@@ -230,6 +271,16 @@ async def to_code(config):
     cg.add(var.set_beeper_feedback(config[CONF_BEEPER]))
     cg.add(var.set_autoconf(config[CONF_AUTOCONF]))
     cg.add(var.set_display_control(config[CONF_DISPLAY_CONTROL]))
+    cg.add(var.set_follow_me_control(config[CONF_FOLLOW_ME_CONTROL]))
+    if CONF_FOLLOW_ME_SENSOR in config:
+        follow_me_sensor = await cg.get_variable(config[CONF_FOLLOW_ME_SENSOR])
+        cg.add(var.set_follow_me_sensor(follow_me_sensor))
+        cg.add(var.set_follow_me_interval(config[CONF_FOLLOW_ME_INTERVAL]))
+    if CONF_FOLLOW_ME_ACTIVE in config:
+        follow_me_active = await binary_sensor.new_binary_sensor(
+            config[CONF_FOLLOW_ME_ACTIVE]
+        )
+        cg.add(var.set_follow_me_active_binary_sensor(follow_me_active))
     cg.add(var.set_power_format(config[CONF_POWER_FORMAT]))
     cg.add_optional(var.set_supported_modes, config.get(CONF_SUPPORTED_MODES))
     if CONF_SUPPORTED_SWING_MODES in config:
@@ -250,5 +301,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#89d25e774e6eef288a98f895fb2665eddd3bb18c",
+        repository="https://github.com/gcormier/MideaUART.git#a89ee4fe05ac3819e544bb7cc92eed13ed0c9725",
     )

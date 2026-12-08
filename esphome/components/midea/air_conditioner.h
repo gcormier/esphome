@@ -7,6 +7,7 @@
 
 #include "appliance_base.h"
 #include "esphome/components/sensor/sensor.h"
+#include "esphome/components/binary_sensor/binary_sensor.h"
 
 namespace esphome::midea::ac {
 
@@ -28,10 +29,18 @@ enum class DisplayControl : uint8_t {
   DISPLAY_CONTROL_IR,    // always the IR remote, needs a transmitter
 };
 
+// How midea_ac.follow_me reaches the appliance
+enum class FollowMeControl : uint8_t {
+  FOLLOW_ME_CONTROL_UART,  // always the UART report
+  FOLLOW_ME_CONTROL_AUTO,  // IR when a transmitter is built in, else UART
+  FOLLOW_ME_CONTROL_IR,    // always the IR remote, needs a transmitter
+};
+
 class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditioner>, public climate::Climate {
   SUB_SENSOR(outdoor_temperature)
   SUB_SENSOR(humidity_setpoint)
   SUB_SENSOR(power)
+  SUB_BINARY_SENSOR(follow_me_active)
 
  public:
   void dump_config() override;
@@ -39,6 +48,11 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   // How the unit encodes the power usage value: BCD (default) or plain binary
   void set_power_format(dudanov::midea::ac::PowerFormat format) { this->base_.setPowerFormat(format); }
   void on_status_change() override;
+  void setup() override;
+  void set_follow_me_control(FollowMeControl control) { this->follow_me_control_ = control; }
+  // Reports this sensor's value (°C) to the appliance over UART on change and every interval
+  void set_follow_me_sensor(Sensor *sensor) { this->follow_me_sensor_ = sensor; }
+  void set_follow_me_interval(uint32_t ms) { this->follow_me_interval_ = ms; }
 
   /* ############### */
   /* ### ACTIONS ### */
@@ -67,6 +81,13 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   bool preset_fallback_logged_{false};
   const char *fan_fallback_logged_{nullptr};
   DisplayControl display_control_{DisplayControl::DISPLAY_CONTROL_AUTO};
+  FollowMeControl follow_me_control_{FollowMeControl::FOLLOW_ME_CONTROL_AUTO};
+  Sensor *follow_me_sensor_{nullptr};
+  uint32_t follow_me_interval_{60000};
+  // Last value sent from follow_me_sensor_, as the 0.5 °C step the appliance receives
+  float follow_me_last_{NAN};
+  void report_follow_me_sensor_(bool force);
+  bool use_follow_me_ir_() const;
 };
 
 }  // namespace esphome::midea::ac

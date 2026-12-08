@@ -105,6 +105,43 @@ void AirConditioner::on_status_change() {
   set_sensor(this->outdoor_temperature_sensor_, this->base_.getOutdoorTemp());
   set_sensor(this->power_sensor_, this->base_.getPowerUsage());
   set_sensor(this->humidity_setpoint_sensor_, this->base_.getIndoorHum());
+  if (this->follow_me_active_binary_sensor_ != nullptr)
+    this->follow_me_active_binary_sensor_->publish_state(this->base_.getFollowMe());
+}
+
+void AirConditioner::setup() {
+  ApplianceBase::setup();
+  if (this->follow_me_sensor_ == nullptr)
+    return;
+  // Report on change (in 0.5 °C steps) and repeat every interval: the appliance drops Follow Me
+  // about 7 minutes after the last report and goes back to its own sensor.
+  this->follow_me_sensor_->add_on_state_callback([this](float) { this->report_follow_me_sensor_(false); });
+  this->set_interval(this->follow_me_interval_, [this]() { this->report_follow_me_sensor_(true); });
+}
+
+void AirConditioner::report_follow_me_sensor_(bool force) {
+  const float temp = this->follow_me_sensor_->get_state();
+  if (!std::isfinite(temp)) {
+    // Unknown temperature: stop reporting, the appliance falls back to its own sensor
+    if (std::isfinite(this->follow_me_last_))
+      ESP_LOGW(Constants::TAG, "Follow Me sensor has no value, reports paused");
+    this->follow_me_last_ = NAN;
+    return;
+  }
+  const float rounded = std::round(temp * 2.0f) / 2.0f;
+  if (!force && rounded == this->follow_me_last_)
+    return;
+  ESP_LOGD(Constants::TAG, "Follow Me report over UART: %.1f °C", rounded);
+  if (this->base_.setFollowMeTemp(temp))
+    this->follow_me_last_ = rounded;
+}
+
+bool AirConditioner::use_follow_me_ir_() const {
+#ifdef USE_REMOTE_TRANSMITTER
+  return this->follow_me_control_ != FollowMeControl::FOLLOW_ME_CONTROL_UART;
+#else
+  return false;
+#endif
 }
 
 void AirConditioner::control(const ClimateCall &call) {
@@ -200,6 +237,14 @@ void AirConditioner::dump_config() {
                 "  [x] Display control: %s",
                 LOG_STR_ARG(display_control_str(this->display_control_)));
 #endif
+  ESP_LOGCONFIG(Constants::TAG, "  [x] Follow Me: %s", this->use_follow_me_ir_() ? "IR" : "UART");
+  if (this->follow_me_sensor_ != nullptr) {
+    ESP_LOGCONFIG(Constants::TAG,
+                  "  [x] Follow Me sensor: %s\n"
+                  "  [x] Follow Me interval: %" PRIu32 "ms",
+                  LOG_STR_ARG(this->follow_me_sensor_->get_log_name()), this->follow_me_interval_);
+  }
+  log_binary_sensor(Constants::TAG, "  ", LOG_STR_LITERAL("Follow Me active"), this->follow_me_active_binary_sensor_);
   if (this->base_.getAutoconfStatus() == dudanov::midea::AUTOCONF_OK) {
     this->base_.getCapabilities().dump();
   } else if (this->base_.getAutoconfStatus() == dudanov::midea::AUTOCONF_ERROR) {
@@ -213,13 +258,20 @@ void AirConditioner::dump_config() {
 /* ACTIONS */
 
 void AirConditioner::do_follow_me(float temperature, bool use_fahrenheit, bool beeper) {
-#ifdef USE_REMOTE_TRANSMITTER
   // Check if temperature is finite (not NaN or infinite)
   if (!std::isfinite(temperature)) {
     ESP_LOGW(Constants::TAG, "Follow me action requires a finite temperature, got: %f", temperature);
     return;
   }
-
+  if (!this->use_follow_me_ir_()) {
+    // The UART report is always in Celsius. The beeper follows the component's beeper setting.
+    const float celsius = use_fahrenheit ? (temperature - 32.0f) * 5.0f / 9.0f : temperature;
+    ESP_LOGD(Constants::TAG, "Follow me action over UART: %.1f °C", celsius);
+    this->base_.setFollowMeTemp(celsius);
+    return;
+  }
+  (void) beeper;
+#ifdef USE_REMOTE_TRANSMITTER
   // Clamp to the uint8_t range before rounding so lroundf never sees an out-of-range value
   uint8_t temp_uint8 = static_cast<uint8_t>(std::lroundf(esphome::clamp(temperature, 0.0f, 255.0f)));
 
@@ -230,8 +282,6 @@ void AirConditioner::do_follow_me(float temperature, bool use_fahrenheit, bool b
   // Create and transmit the data
   IrFollowMeData data(temp_uint8, use_fahrenheit, beeper);
   this->transmitter_.transmit(data);
-#else
-  ESP_LOGW(Constants::TAG, "Action needs remote_transmitter component");
 #endif
 }
 
