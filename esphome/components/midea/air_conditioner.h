@@ -36,6 +36,8 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
  public:
   void dump_config() override;
   void set_display_control(DisplayControl control) { this->display_control_ = control; }
+  // How the unit encodes the power usage value: BCD (default) or plain binary
+  void set_power_format(dudanov::midea::ac::PowerFormat format) { this->base_.setPowerFormat(format); }
   void on_status_change() override;
 
   /* ############### */

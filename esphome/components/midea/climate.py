@@ -45,10 +45,18 @@ AUTO_LOAD = ["sensor"]
 CONF_POWER_USAGE = "power_usage"
 CONF_HUMIDITY_SETPOINT = "humidity_setpoint"
 CONF_DISPLAY_CONTROL = "display_control"
+CONF_POWER_FORMAT = "power_format"
 midea_ac_ns = cg.esphome_ns.namespace("midea").namespace("ac")
 AirConditioner = midea_ac_ns.class_("AirConditioner", climate.Climate, cg.Component)
 Capabilities = midea_ac_ns.namespace("Constants")
 DisplayControl = midea_ac_ns.enum("DisplayControl", is_class=True)
+PowerFormat = (
+    cg.global_ns.namespace("dudanov").namespace("midea").namespace("ac").enum("PowerFormat")
+)
+POWER_FORMATS = {
+    "BCD": PowerFormat.POWER_FORMAT_BCD,
+    "BINARY": PowerFormat.POWER_FORMAT_BINARY,
+}
 
 
 def templatize(value):
@@ -114,6 +122,9 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_BEEPER, default=False): cv.boolean,
             cv.Optional(CONF_AUTOCONF, default=True): cv.boolean,
             cv.Optional(CONF_DISPLAY_CONTROL, default="AUTO"): validate_display_control,
+            cv.Optional(CONF_POWER_FORMAT, default="BCD"): cv.enum(
+                POWER_FORMATS, upper=True
+            ),
             cv.Optional(CONF_SUPPORTED_MODES): cv.ensure_list(validate_modes),
             cv.Optional(CONF_SUPPORTED_SWING_MODES): cv.ensure_list(
                 validate_swing_modes
@@ -219,6 +230,7 @@ async def to_code(config):
     cg.add(var.set_beeper_feedback(config[CONF_BEEPER]))
     cg.add(var.set_autoconf(config[CONF_AUTOCONF]))
     cg.add(var.set_display_control(config[CONF_DISPLAY_CONTROL]))
+    cg.add(var.set_power_format(config[CONF_POWER_FORMAT]))
     cg.add_optional(var.set_supported_modes, config.get(CONF_SUPPORTED_MODES))
     if CONF_SUPPORTED_SWING_MODES in config:
         cg.add(var.set_supported_swing_modes(config[CONF_SUPPORTED_SWING_MODES]))
@@ -238,5 +250,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#0cadb6bdd485fb15533005095ab07ed0e2959810",
+        repository="https://github.com/gcormier/MideaUART.git#89d25e774e6eef288a98f895fb2665eddd3bb18c",
     )
