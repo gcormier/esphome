@@ -143,6 +143,8 @@ void AirConditioner::control(const ClimateCall &call) {
     // get_custom_fan_mode() returns StringRef pointing to null-terminated string literals from codegen
     ctrl.fanMode = Converters::to_midea_fan_mode(call.get_custom_fan_mode().c_str());
   }
+  // MideaUART queues a control sent while a previous SET is still in flight and sends it once that SET
+  // completes, so back-to-back calls are not lost.
   this->base_.control(ctrl);
 }
 
