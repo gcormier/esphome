@@ -6,6 +6,7 @@ from esphome.components import (
     remote_base,
     remote_transmitter,
     sensor,
+    switch,
     uart,
 )
 from esphome.components.climate import (
@@ -48,7 +49,7 @@ from esphome.types import ConfigType
 
 CODEOWNERS = ["@dudanov"]
 DEPENDENCIES = ["climate", "uart"]
-AUTO_LOAD = ["sensor", "binary_sensor"]
+AUTO_LOAD = ["sensor", "binary_sensor", "switch"]
 CONF_POWER_USAGE = "power_usage"
 CONF_HUMIDITY_SETPOINT = "humidity_setpoint"
 CONF_DISPLAY_CONTROL = "display_control"
@@ -57,8 +58,14 @@ CONF_FOLLOW_ME_CONTROL = "follow_me_control"
 CONF_FOLLOW_ME_SENSOR = "follow_me_sensor"
 CONF_FOLLOW_ME_INTERVAL = "follow_me_interval"
 CONF_FOLLOW_ME_ACTIVE = "follow_me_active"
+CONF_DISPLAY_STATE = "display_state"
+CONF_PURIFIER = "purifier"
+CONF_POSITION = "position"
 midea_ac_ns = cg.esphome_ns.namespace("midea").namespace("ac")
 AirConditioner = midea_ac_ns.class_("AirConditioner", climate.Climate, cg.Component)
+PurifierSwitch = midea_ac_ns.class_(
+    "PurifierSwitch", switch.Switch, cg.Parented.template(AirConditioner)
+)
 Capabilities = midea_ac_ns.namespace("Constants")
 DisplayControl = midea_ac_ns.enum("DisplayControl", is_class=True)
 FollowMeControl = midea_ac_ns.enum("FollowMeControl", is_class=True)
@@ -159,6 +166,13 @@ CONFIG_SCHEMA = cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(max=cv.TimePeriod(minutes=5)),
             ),
+            cv.Optional(CONF_DISPLAY_STATE): binary_sensor.binary_sensor_schema(
+                icon="mdi:television",
+            ),
+            cv.Optional(CONF_PURIFIER): switch.switch_schema(
+                PurifierSwitch,
+                icon="mdi:air-purifier",
+            ),
             cv.Optional(CONF_FOLLOW_ME_ACTIVE): binary_sensor.binary_sensor_schema(
                 icon="mdi:home-thermometer-outline"
             ),
@@ -238,6 +252,25 @@ automation.register_apply_action(
     ),
 )
 
+# Fixed vane positions 1..5 (0xB0 property request; units with step-positioned vanes only)
+MIDEA_VANE_SCHEMA = cv.Schema(
+    {
+        cv.Required(CONF_POSITION): cv.templatable(cv.int_range(min=1, max=5)),
+    }
+)
+
+for _name, _horizontal in (
+    ("midea_ac.vertical_vane_position", "false"),
+    ("midea_ac.horizontal_vane_position", "true"),
+):
+    automation.register_apply_action(
+        _name,
+        templatize(MIDEA_VANE_SCHEMA).extend(MIDEA_ACTION_BASE_SCHEMA),
+        automation.ApplyCall(
+            f"do_vane_position({_horizontal}, {{}})", ((CONF_POSITION, cg.uint8),)
+        ),
+    )
+
 for _name, _call in (
     ("midea_ac.display_toggle", "do_display_toggle()"),
     ("midea_ac.swing_step", "do_swing_step()"),
@@ -276,6 +309,15 @@ async def to_code(config):
         follow_me_sensor = await cg.get_variable(config[CONF_FOLLOW_ME_SENSOR])
         cg.add(var.set_follow_me_sensor(follow_me_sensor))
         cg.add(var.set_follow_me_interval(config[CONF_FOLLOW_ME_INTERVAL]))
+    if CONF_DISPLAY_STATE in config:
+        display_state = await binary_sensor.new_binary_sensor(
+            config[CONF_DISPLAY_STATE]
+        )
+        cg.add(var.set_display_state_binary_sensor(display_state))
+    if CONF_PURIFIER in config:
+        purifier = await switch.new_switch(config[CONF_PURIFIER])
+        await cg.register_parented(purifier, var)
+        cg.add(var.set_purifier_switch(purifier))
     if CONF_FOLLOW_ME_ACTIVE in config:
         follow_me_active = await binary_sensor.new_binary_sensor(
             config[CONF_FOLLOW_ME_ACTIVE]
@@ -301,5 +343,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#c141aca5f4c5fbb13491ae0bdde9a07c30f097e6",
+        repository="https://github.com/gcormier/MideaUART.git#67748c4d3bcf4217be04e0a0055ed77ae4cdb2df",
     )

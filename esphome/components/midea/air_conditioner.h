@@ -8,6 +8,7 @@
 #include "appliance_base.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
+#include "esphome/components/switch/switch.h"
 
 namespace esphome::midea::ac {
 
@@ -41,6 +42,8 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   SUB_SENSOR(humidity_setpoint)
   SUB_SENSOR(power)
   SUB_BINARY_SENSOR(follow_me_active)
+  SUB_BINARY_SENSOR(display_state)
+  SUB_SWITCH(purifier)
 
  public:
   void dump_config() override;
@@ -61,6 +64,9 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   void do_follow_me(float temperature, bool use_fahrenheit, bool beeper = false);
   void do_display_toggle();
   void do_swing_step();
+  // Fixed vane position 1..5 on the vertical or horizontal axis (0xB0 request)
+  void do_vane_position(bool horizontal, uint8_t position);
+  void do_purifier(bool state) { this->base_.setPurifier(state); }
   void do_beeper_on() { this->set_beeper_feedback(true); }
   void do_beeper_off() { this->set_beeper_feedback(false); }
   void do_power_on() { this->base_.setPowerState(true); }
@@ -88,6 +94,12 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   float follow_me_last_{NAN};
   void report_follow_me_sensor_(bool force);
   bool use_follow_me_ir_() const;
+};
+
+// Air purifier (ionizer) switch. State follows the unit's status reply.
+class PurifierSwitch : public switch_::Switch, public Parented<AirConditioner> {
+ protected:
+  void write_state(bool state) override { this->parent_->do_purifier(state); }
 };
 
 }  // namespace esphome::midea::ac

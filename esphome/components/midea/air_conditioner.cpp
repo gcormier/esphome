@@ -107,6 +107,10 @@ void AirConditioner::on_status_change() {
   set_sensor(this->humidity_setpoint_sensor_, this->base_.getIndoorHum());
   if (this->follow_me_active_binary_sensor_ != nullptr)
     this->follow_me_active_binary_sensor_->publish_state(this->base_.getFollowMe());
+  if (this->display_state_binary_sensor_ != nullptr)
+    this->display_state_binary_sensor_->publish_state(this->base_.getDisplayOn());
+  if (this->purifier_switch_ != nullptr)
+    this->purifier_switch_->publish_state(this->base_.getPurifier());
 }
 
 void AirConditioner::setup() {
@@ -245,6 +249,8 @@ void AirConditioner::dump_config() {
                   LOG_STR_ARG(this->follow_me_sensor_->get_log_name()), this->follow_me_interval_);
   }
   log_binary_sensor(Constants::TAG, "  ", LOG_STR_LITERAL("Follow Me active"), this->follow_me_active_binary_sensor_);
+  log_binary_sensor(Constants::TAG, "  ", LOG_STR_LITERAL("Display state"), this->display_state_binary_sensor_);
+  switch_::log_switch(Constants::TAG, "  ", LOG_STR_LITERAL("Purifier"), this->purifier_switch_);
   if (this->base_.getAutoconfStatus() == dudanov::midea::AUTOCONF_OK) {
     this->base_.getCapabilities().dump();
   } else if (this->base_.getAutoconfStatus() == dudanov::midea::AUTOCONF_ERROR) {
@@ -283,6 +289,17 @@ void AirConditioner::do_follow_me(float temperature, bool use_fahrenheit, bool b
   IrFollowMeData data(temp_uint8, use_fahrenheit, beeper);
   this->transmitter_.transmit(data);
 #endif
+}
+
+void AirConditioner::do_vane_position(bool horizontal, uint8_t position) {
+  static const dudanov::midea::ac::VaneAngle ANGLES[] = {
+      dudanov::midea::ac::VANE_POS_1, dudanov::midea::ac::VANE_POS_2, dudanov::midea::ac::VANE_POS_3,
+      dudanov::midea::ac::VANE_POS_4, dudanov::midea::ac::VANE_POS_5};
+  if (position < 1 || position > 5) {
+    ESP_LOGW(Constants::TAG, "Vane position %u out of range 1..5", position);
+    return;
+  }
+  this->base_.setVaneAngle(horizontal, ANGLES[position - 1]);
 }
 
 void AirConditioner::do_swing_step() {
