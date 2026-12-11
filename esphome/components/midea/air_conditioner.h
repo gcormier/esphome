@@ -7,6 +7,7 @@
 
 #include "appliance_base.h"
 #include "esphome/components/sensor/sensor.h"
+#include "esphome/core/helpers.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/switch/switch.h"
 
@@ -67,6 +68,15 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   // Fixed vane position 1..5 on the vertical or horizontal axis (0xB0 request)
   void do_vane_position(bool horizontal, uint8_t position);
   void do_query_group(uint8_t group) { this->base_.queryGroup(group); }
+  /// Diagnostic: last raw reply to do_query_group() as hex, or "" before the first reply.
+  std::string diag_hex(uint8_t group) const {
+    uint8_t len = 0;
+    const uint8_t *data = this->base_.getGroupData(group, len);
+    if (data == nullptr)
+      return "";
+    char buf[format_hex_pretty_size(32)];
+    return format_hex_pretty_to(buf, data, len, ' ');
+  }
   void do_purifier(bool state) { this->base_.setPurifier(state); }
   void do_beeper_on() { this->set_beeper_feedback(true); }
   void do_beeper_off() { this->set_beeper_feedback(false); }
