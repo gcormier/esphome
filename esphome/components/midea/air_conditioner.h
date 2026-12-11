@@ -41,6 +41,14 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   SUB_SENSOR(outdoor_temperature)
   SUB_SENSOR(humidity_setpoint)
   SUB_SENSOR(power)
+  SUB_SENSOR(compressor_frequency)
+  SUB_SENSOR(compressor_target_frequency)
+  SUB_SENSOR(supply_voltage)
+  SUB_SENSOR(indoor_coil_temperature)
+  SUB_SENSOR(outdoor_coil_temperature)
+  SUB_SENSOR(discharge_temperature)
+  SUB_SENSOR(indoor_fan_speed)
+  SUB_SENSOR(outdoor_fan_speed)
   SUB_BINARY_SENSOR(follow_me_active)
   SUB_BINARY_SENSOR(display_state)
   SUB_SWITCH(purifier)
@@ -50,6 +58,8 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   void set_display_control(DisplayControl control) { this->display_control_ = control; }
   // How the unit encodes the power usage value: BCD (default) or plain binary
   void set_power_format(dudanov::midea::ac::PowerFormat format) { this->base_.setPowerFormat(format); }
+  // Query run data (0xC1 groups) every 30 s; set by codegen when a run data sensor is configured
+  void set_telemetry_enabled(bool enabled) { this->base_.setTelemetryEnabled(enabled); }
   void on_status_change() override;
   void setup() override;
   void set_follow_me_control(FollowMeControl control) { this->follow_me_control_ = control; }

@@ -63,3 +63,19 @@ climate:
       name: Power
     humidity_setpoint:
       name: Humidity
+    compressor_frequency:
+      name: Compressor frequency
+    compressor_target_frequency:
+      name: Compressor target frequency
+    supply_voltage:
+      name: Supply voltage
+    indoor_coil_temperature:
+      name: Indoor coil temperature
+    outdoor_coil_temperature:
+      name: Outdoor coil temperature
+    discharge_temperature:
+      name: Discharge temperature
+    indoor_fan_speed:
+      name: Indoor fan speed
+    outdoor_fan_speed:
+      name: Outdoor fan speed

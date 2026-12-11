@@ -110,6 +110,15 @@ void AirConditioner::on_status_change() {
   set_sensor(this->outdoor_temperature_sensor_, this->base_.getOutdoorTemp());
   set_sensor(this->power_sensor_, this->base_.getPowerUsage());
   set_sensor(this->humidity_setpoint_sensor_, this->base_.getIndoorHum());
+  const auto &telemetry = this->base_.getTelemetry();
+  set_sensor(this->compressor_frequency_sensor_, telemetry.compressorFreq);
+  set_sensor(this->compressor_target_frequency_sensor_, telemetry.compressorTargetFreq);
+  set_sensor(this->supply_voltage_sensor_, telemetry.supplyVoltage);
+  set_sensor(this->indoor_coil_temperature_sensor_, telemetry.indoorCoilTemp);
+  set_sensor(this->outdoor_coil_temperature_sensor_, telemetry.outdoorCoilTemp);
+  set_sensor(this->discharge_temperature_sensor_, telemetry.dischargeTemp);
+  set_sensor(this->indoor_fan_speed_sensor_, telemetry.indoorFanSpeed);
+  set_sensor(this->outdoor_fan_speed_sensor_, telemetry.outdoorFanSpeed);
   if (this->follow_me_active_binary_sensor_ != nullptr)
     this->follow_me_active_binary_sensor_->publish_state(this->base_.getFollowMe());
   if (this->display_state_binary_sensor_ != nullptr)
