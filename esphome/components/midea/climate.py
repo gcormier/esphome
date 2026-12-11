@@ -14,6 +14,7 @@ from esphome.components.climate import (
     CLIMATE_PRESETS,
     CLIMATE_SWING_MODES,
 )
+from esphome.components.const import CONF_SUPPLY_VOLTAGE
 from esphome.components.remote_base import CONF_TRANSMITTER_ID
 import esphome.config_validation as cv
 from esphome.const import (
@@ -25,6 +26,7 @@ from esphome.const import (
     CONF_NUM_ATTEMPTS,
     CONF_OUTDOOR_TEMPERATURE,
     CONF_PERIOD,
+    CONF_POSITION,
     CONF_SUPPORTED_MODES,
     CONF_SUPPORTED_PRESETS,
     CONF_SUPPORTED_SWING_MODES,
@@ -60,7 +62,6 @@ CONF_POWER_USAGE = "power_usage"
 CONF_HUMIDITY_SETPOINT = "humidity_setpoint"
 CONF_COMPRESSOR_FREQUENCY = "compressor_frequency"
 CONF_COMPRESSOR_TARGET_FREQUENCY = "compressor_target_frequency"
-CONF_SUPPLY_VOLTAGE = "supply_voltage"
 CONF_INDOOR_COIL_TEMPERATURE = "indoor_coil_temperature"
 CONF_OUTDOOR_COIL_TEMPERATURE = "outdoor_coil_temperature"
 CONF_DISCHARGE_TEMPERATURE = "discharge_temperature"
@@ -85,7 +86,6 @@ CONF_FOLLOW_ME_INTERVAL = "follow_me_interval"
 CONF_FOLLOW_ME_ACTIVE = "follow_me_active"
 CONF_DISPLAY_STATE = "display_state"
 CONF_PURIFIER = "purifier"
-CONF_POSITION = "position"
 midea_ac_ns = cg.esphome_ns.namespace("midea").namespace("ac")
 AirConditioner = midea_ac_ns.class_("AirConditioner", climate.Climate, cg.Component)
 PurifierSwitch = midea_ac_ns.class_(

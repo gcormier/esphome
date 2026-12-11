@@ -141,8 +141,9 @@ void AirConditioner::report_follow_me_sensor_(bool force) {
   const float temp = this->follow_me_sensor_->get_state();
   if (!std::isfinite(temp)) {
     // Unknown temperature: stop reporting, the appliance falls back to its own sensor
-    if (std::isfinite(this->follow_me_last_))
+    if (std::isfinite(this->follow_me_last_)) {
       ESP_LOGW(Constants::TAG, "Follow Me sensor has no value, reports paused");
+    }
     this->follow_me_last_ = NAN;
     return;
   }
@@ -255,7 +256,8 @@ void AirConditioner::dump_config() {
                 "  [x] Display control: %s",
                 LOG_STR_ARG(display_control_str(this->display_control_)));
 #endif
-  ESP_LOGCONFIG(Constants::TAG, "  [x] Follow Me: %s", this->use_follow_me_ir_() ? "IR" : "UART");
+  ESP_LOGCONFIG(Constants::TAG, "  [x] Follow Me: %s",
+                LOG_STR_ARG(this->use_follow_me_ir_() ? LOG_STR("IR") : LOG_STR("UART")));
   if (this->follow_me_sensor_ != nullptr) {
     ESP_LOGCONFIG(Constants::TAG,
                   "  [x] Follow Me sensor: %s\n"
@@ -306,9 +308,9 @@ void AirConditioner::do_follow_me(float temperature, bool use_fahrenheit, bool b
 }
 
 void AirConditioner::do_vane_position(bool horizontal, uint8_t position) {
-  static const dudanov::midea::ac::VaneAngle ANGLES[] = {
-      dudanov::midea::ac::VANE_POS_1, dudanov::midea::ac::VANE_POS_2, dudanov::midea::ac::VANE_POS_3,
-      dudanov::midea::ac::VANE_POS_4, dudanov::midea::ac::VANE_POS_5};
+  static const dudanov::midea::ac::VaneAngle ANGLES[] = {dudanov::midea::ac::VANE_POS_1, dudanov::midea::ac::VANE_POS_2,
+                                                         dudanov::midea::ac::VANE_POS_3, dudanov::midea::ac::VANE_POS_4,
+                                                         dudanov::midea::ac::VANE_POS_5};
   if (position < 1 || position > 5) {
     ESP_LOGW(Constants::TAG, "Vane position %u out of range 1..5", position);
     return;
