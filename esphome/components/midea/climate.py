@@ -343,5 +343,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#67748c4d3bcf4217be04e0a0055ed77ae4cdb2df",
+        repository="https://github.com/gcormier/MideaUART.git#be3ca43ebc98a62168fd9ca5f35f958ec2f97c50",
     )

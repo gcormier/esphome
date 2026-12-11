@@ -14,8 +14,13 @@ static constexpr float MIN_TARGET_TEMPERATURE = 16.0f;
 static constexpr float MAX_TARGET_TEMPERATURE = 30.0f;
 
 static void set_sensor(Sensor *sensor, float value) {
-  if (sensor != nullptr && (!sensor->has_state() || sensor->get_raw_state() != value))
-    sensor->publish_state(value);
+  if (sensor == nullptr)
+    return;
+  const float last = sensor->get_raw_state();
+  // NAN (no reading) is published once, not on every status update
+  if (sensor->has_state() && (last == value || (std::isnan(last) && std::isnan(value))))
+    return;
+  sensor->publish_state(value);
 }
 
 template<typename T> void update_property(T &property, const T &value, bool &flag) {
