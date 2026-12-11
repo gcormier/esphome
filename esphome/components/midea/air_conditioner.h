@@ -66,6 +66,7 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   void do_swing_step();
   // Fixed vane position 1..5 on the vertical or horizontal axis (0xB0 request)
   void do_vane_position(bool horizontal, uint8_t position);
+  void do_query_group(uint8_t group) { this->base_.queryGroup(group); }
   void do_purifier(bool state) { this->base_.setPurifier(state); }
   void do_beeper_on() { this->set_beeper_feedback(true); }
   void do_beeper_off() { this->set_beeper_feedback(false); }

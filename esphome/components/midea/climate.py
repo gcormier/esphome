@@ -271,6 +271,15 @@ for _name, _horizontal in (
         ),
     )
 
+# Diagnostic: 0x41 0x21 0x01 <group> query; the raw reply is logged as a warning
+automation.register_apply_action(
+    "midea_ac.query_group",
+    templatize(
+        cv.Schema({cv.Required("group"): cv.templatable(cv.hex_uint8_t)})
+    ).extend(MIDEA_ACTION_BASE_SCHEMA),
+    automation.ApplyCall("do_query_group({})", (("group", cg.uint8),)),
+)
+
 for _name, _call in (
     ("midea_ac.display_toggle", "do_display_toggle()"),
     ("midea_ac.swing_step", "do_swing_step()"),
@@ -343,5 +352,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#be3ca43ebc98a62168fd9ca5f35f958ec2f97c50",
+        repository="https://github.com/gcormier/MideaUART.git#c2b958c9c496b1996350416d95c4f623f998bce7",
     )
