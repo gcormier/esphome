@@ -131,8 +131,8 @@ void AirConditioner::setup() {
   ApplianceBase::setup();
   if (this->follow_me_sensor_ == nullptr)
     return;
-  // Report on change (in 0.5 °C steps) and repeat every interval: the appliance drops Follow Me
-  // about 7 minutes after the last report and goes back to its own sensor.
+  // Report on change (in 0.5 °C steps) and every interval. MideaUART also repeats the last value
+  // itself every 3 minutes: the appliance drops Follow Me about 7 minutes after the last report.
   this->follow_me_sensor_->add_on_state_callback([this](float) { this->report_follow_me_sensor_(false); });
   this->set_interval(this->follow_me_interval_, [this]() { this->report_follow_me_sensor_(true); });
 }
@@ -140,9 +140,11 @@ void AirConditioner::setup() {
 void AirConditioner::report_follow_me_sensor_(bool force) {
   const float temp = this->follow_me_sensor_->get_state();
   if (!std::isfinite(temp)) {
-    // Unknown temperature: stop reporting, the appliance falls back to its own sensor
+    // Unknown temperature: MideaUART stops its repeated reports and switches Follow Me off, so the
+    // appliance goes back to its own sensor rather than keep a stale value
     if (std::isfinite(this->follow_me_last_)) {
-      ESP_LOGW(Constants::TAG, "Follow Me sensor has no value, reports paused");
+      ESP_LOGW(Constants::TAG, "Follow Me sensor has no value, Follow Me stopped");
+      this->base_.setFollowMeTemp(NAN);
     }
     this->follow_me_last_ = NAN;
     return;
