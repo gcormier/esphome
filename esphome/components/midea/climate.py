@@ -14,7 +14,6 @@ from esphome.components.climate import (
     CLIMATE_PRESETS,
     CLIMATE_SWING_MODES,
 )
-from esphome.components.const import CONF_SUPPLY_VOLTAGE
 from esphome.components.remote_base import CONF_TRANSMITTER_ID
 import esphome.config_validation as cv
 from esphome.const import (
@@ -54,6 +53,11 @@ from esphome.const import (
 )
 from esphome.core import CORE
 from esphome.types import ConfigType
+
+try:
+    from esphome.components.const import CONF_SUPPLY_VOLTAGE
+except ImportError:  # loaded alone through external_components, on a stock ESPHome
+    CONF_SUPPLY_VOLTAGE = "supply_voltage"
 
 CODEOWNERS = ["@dudanov"]
 DEPENDENCIES = ["climate", "uart"]
