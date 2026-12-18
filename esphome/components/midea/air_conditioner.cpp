@@ -120,6 +120,23 @@ void AirConditioner::on_status_change() {
   set_sensor(this->indoor_fan_speed_sensor_, telemetry.indoorFanSpeed);
   set_sensor(this->outdoor_fan_speed_sensor_, telemetry.outdoorFanSpeed);
   set_sensor(this->defrost_phase_sensor_, telemetry.defrostPhase);
+  set_sensor(this->powered_hours_sensor_, telemetry.poweredHours);
+  set_sensor(this->compressor_total_hours_sensor_, telemetry.compressorTotalHours);
+  set_sensor(this->compressor_run_hours_sensor_, telemetry.compressorRunHours);
+  set_sensor(this->compressor_current_sensor_, telemetry.compressorCurrent);
+  set_sensor(this->indoor_air_temperature_sensor_, telemetry.indoorAirTemp);
+  set_sensor(this->outdoor_air_temperature_sensor_, telemetry.outdoorAirTemp);
+  set_sensor(this->indoor_fan_target_speed_sensor_, telemetry.indoorFanTargetSpeed);
+  set_sensor(this->outdoor_fan_target_speed_sensor_, telemetry.outdoorFanTargetSpeed);
+  set_sensor(this->outdoor_unit_power_sensor_, telemetry.outdoorUnitPower);
+  set_sensor(this->horizontal_vane_angle_sensor_, telemetry.vaneAngleHorizontal);
+  set_sensor(this->vertical_vane_angle_sensor_, telemetry.vaneAngleVertical);
+  set_sensor(this->error_code_sensor_, this->base_.getErrorCode());
+  // NAN until the first group 0x42 reply
+  if (this->water_pump_binary_sensor_ != nullptr && !std::isnan(telemetry.waterPump))
+    this->water_pump_binary_sensor_->publish_state(telemetry.waterPump != 0);
+  if (this->filter_full_binary_sensor_ != nullptr)
+    this->filter_full_binary_sensor_->publish_state(this->base_.getFilterFull());
   if (this->follow_me_active_binary_sensor_ != nullptr)
     this->follow_me_active_binary_sensor_->publish_state(this->base_.getFollowMe());
   if (this->display_state_binary_sensor_ != nullptr)

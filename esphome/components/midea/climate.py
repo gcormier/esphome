@@ -32,11 +32,16 @@ from esphome.const import (
     CONF_TEMPERATURE,
     CONF_TIMEOUT,
     CONF_USE_FAHRENHEIT,
+    DEVICE_CLASS_CURRENT,
+    DEVICE_CLASS_DURATION,
     DEVICE_CLASS_FREQUENCY,
+    DEVICE_CLASS_PROBLEM,
+    DEVICE_CLASS_RUNNING,
     DEVICE_CLASS_HUMIDITY,
     DEVICE_CLASS_POWER,
     DEVICE_CLASS_TEMPERATURE,
     DEVICE_CLASS_VOLTAGE,
+    ENTITY_CATEGORY_DIAGNOSTIC,
     ICON_FAN,
     ICON_POWER,
     ICON_THERMOMETER,
@@ -44,8 +49,11 @@ from esphome.const import (
     PLATFORM_ESP32,
     PLATFORM_ESP8266,
     STATE_CLASS_MEASUREMENT,
+    STATE_CLASS_TOTAL_INCREASING,
+    UNIT_AMPERE,
     UNIT_CELSIUS,
     UNIT_HERTZ,
+    UNIT_HOUR,
     UNIT_PERCENT,
     UNIT_REVOLUTIONS_PER_MINUTE,
     UNIT_VOLT,
@@ -72,6 +80,20 @@ CONF_DISCHARGE_TEMPERATURE = "discharge_temperature"
 CONF_INDOOR_FAN_SPEED = "indoor_fan_speed"
 CONF_OUTDOOR_FAN_SPEED = "outdoor_fan_speed"
 CONF_DEFROST_PHASE = "defrost_phase"
+CONF_POWERED_HOURS = "powered_hours"
+CONF_COMPRESSOR_TOTAL_HOURS = "compressor_total_hours"
+CONF_COMPRESSOR_RUN_HOURS = "compressor_run_hours"
+CONF_COMPRESSOR_CURRENT = "compressor_current"
+CONF_INDOOR_AIR_TEMPERATURE = "indoor_air_temperature"
+CONF_OUTDOOR_AIR_TEMPERATURE = "outdoor_air_temperature"
+CONF_INDOOR_FAN_TARGET_SPEED = "indoor_fan_target_speed"
+CONF_OUTDOOR_FAN_TARGET_SPEED = "outdoor_fan_target_speed"
+CONF_OUTDOOR_UNIT_POWER = "outdoor_unit_power"
+CONF_HORIZONTAL_VANE_ANGLE = "horizontal_vane_angle"
+CONF_VERTICAL_VANE_ANGLE = "vertical_vane_angle"
+CONF_WATER_PUMP = "water_pump"
+CONF_ERROR_CODE = "error_code"
+CONF_FILTER_FULL = "filter_full"
 # Run data sensors: any of them turns on the 0xC1 group queries (every 30 s)
 TELEMETRY_SENSORS = {
     CONF_COMPRESSOR_FREQUENCY: "set_compressor_frequency_sensor",
@@ -83,6 +105,17 @@ TELEMETRY_SENSORS = {
     CONF_INDOOR_FAN_SPEED: "set_indoor_fan_speed_sensor",
     CONF_OUTDOOR_FAN_SPEED: "set_outdoor_fan_speed_sensor",
     CONF_DEFROST_PHASE: "set_defrost_phase_sensor",
+    CONF_POWERED_HOURS: "set_powered_hours_sensor",
+    CONF_COMPRESSOR_TOTAL_HOURS: "set_compressor_total_hours_sensor",
+    CONF_COMPRESSOR_RUN_HOURS: "set_compressor_run_hours_sensor",
+    CONF_COMPRESSOR_CURRENT: "set_compressor_current_sensor",
+    CONF_INDOOR_AIR_TEMPERATURE: "set_indoor_air_temperature_sensor",
+    CONF_OUTDOOR_AIR_TEMPERATURE: "set_outdoor_air_temperature_sensor",
+    CONF_INDOOR_FAN_TARGET_SPEED: "set_indoor_fan_target_speed_sensor",
+    CONF_OUTDOOR_FAN_TARGET_SPEED: "set_outdoor_fan_target_speed_sensor",
+    CONF_OUTDOOR_UNIT_POWER: "set_outdoor_unit_power_sensor",
+    CONF_HORIZONTAL_VANE_ANGLE: "set_horizontal_vane_angle_sensor",
+    CONF_VERTICAL_VANE_ANGLE: "set_vertical_vane_angle_sensor",
 }
 CONF_DISPLAY_CONTROL = "display_control"
 CONF_POWER_FORMAT = "power_format"
@@ -300,6 +333,77 @@ CONFIG_SCHEMA = cv.All(
                 accuracy_decimals=0,
                 state_class=STATE_CLASS_MEASUREMENT,
             ),
+            # Run hours, 0xC1 group 0x40 (not answered by every unit)
+            **{
+                cv.Optional(key): sensor.sensor_schema(
+                    unit_of_measurement=UNIT_HOUR,
+                    accuracy_decimals=1,
+                    device_class=DEVICE_CLASS_DURATION,
+                    state_class=state_class,
+                    entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+                )
+                for key, state_class in (
+                    (CONF_POWERED_HOURS, STATE_CLASS_TOTAL_INCREASING),
+                    (CONF_COMPRESSOR_TOTAL_HOURS, STATE_CLASS_TOTAL_INCREASING),
+                    (CONF_COMPRESSOR_RUN_HOURS, STATE_CLASS_MEASUREMENT),
+                )
+            },
+            cv.Optional(CONF_COMPRESSOR_CURRENT): sensor.sensor_schema(
+                unit_of_measurement=UNIT_AMPERE,
+                accuracy_decimals=0,
+                device_class=DEVICE_CLASS_CURRENT,
+                state_class=STATE_CLASS_MEASUREMENT,
+            ),
+            **{
+                cv.Optional(key): sensor.sensor_schema(
+                    unit_of_measurement=UNIT_CELSIUS,
+                    icon=ICON_THERMOMETER,
+                    accuracy_decimals=1,
+                    device_class=DEVICE_CLASS_TEMPERATURE,
+                    state_class=STATE_CLASS_MEASUREMENT,
+                )
+                for key in (CONF_INDOOR_AIR_TEMPERATURE, CONF_OUTDOOR_AIR_TEMPERATURE)
+            },
+            **{
+                cv.Optional(key): sensor.sensor_schema(
+                    unit_of_measurement=UNIT_REVOLUTIONS_PER_MINUTE,
+                    icon=ICON_FAN,
+                    accuracy_decimals=0,
+                    state_class=STATE_CLASS_MEASUREMENT,
+                )
+                for key in (CONF_INDOOR_FAN_TARGET_SPEED, CONF_OUTDOOR_FAN_TARGET_SPEED)
+            },
+            # 0xC1 group 0x47 (not answered by every unit)
+            cv.Optional(CONF_OUTDOOR_UNIT_POWER): sensor.sensor_schema(
+                unit_of_measurement=UNIT_WATT,
+                icon=ICON_POWER,
+                accuracy_decimals=0,
+                device_class=DEVICE_CLASS_POWER,
+                state_class=STATE_CLASS_MEASUREMENT,
+            ),
+            # Raw vane angles, 0xC1 group 0x4B (not answered by every unit)
+            **{
+                cv.Optional(key): sensor.sensor_schema(
+                    icon="mdi:angle-acute",
+                    accuracy_decimals=0,
+                    state_class=STATE_CLASS_MEASUREMENT,
+                )
+                for key in (CONF_HORIZONTAL_VANE_ANGLE, CONF_VERTICAL_VANE_ANGLE)
+            },
+            cv.Optional(CONF_WATER_PUMP): binary_sensor.binary_sensor_schema(
+                icon="mdi:pump",
+                device_class=DEVICE_CLASS_RUNNING,
+            ),
+            # Status reply: 0 when no fault is reported
+            cv.Optional(CONF_ERROR_CODE): sensor.sensor_schema(
+                icon="mdi:alert-circle-outline",
+                accuracy_decimals=0,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_FILTER_FULL): binary_sensor.binary_sensor_schema(
+                icon="mdi:air-filter",
+                device_class=DEVICE_CLASS_PROBLEM,
+            ),
         }
     )
     .extend(uart.UART_DEVICE_SCHEMA)
@@ -425,9 +529,22 @@ async def to_code(config):
     await sensors(CONF_OUTDOOR_TEMPERATURE, var.set_outdoor_temperature_sensor)
     await sensors(CONF_POWER_USAGE, var.set_power_sensor)
     await sensors(CONF_HUMIDITY_SETPOINT, var.set_humidity_setpoint_sensor)
+    await sensors(CONF_ERROR_CODE, var.set_error_code_sensor)
     for key, setter in TELEMETRY_SENSORS.items():
         await sensors(key, getattr(var, setter))
-    if any(key in config for key in TELEMETRY_SENSORS):
+    if (water_pump := config.get(CONF_WATER_PUMP)) is not None:
+        cg.add(
+            var.set_water_pump_binary_sensor(
+                await binary_sensor.new_binary_sensor(water_pump)
+            )
+        )
+    if (filter_full := config.get(CONF_FILTER_FULL)) is not None:
+        cg.add(
+            var.set_filter_full_binary_sensor(
+                await binary_sensor.new_binary_sensor(filter_full)
+            )
+        )
+    if CONF_WATER_PUMP in config or any(key in config for key in TELEMETRY_SENSORS):
         cg.add(var.set_telemetry_enabled(True))
     # MideaUART uses the Arduino WiFi API for the network-notify frame
     # (WiFi auto-enables Network via dependency mapping). On ESP-IDF the
@@ -438,5 +555,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#4592ce843a8f6ef27c52a81c3b5c02a1e7657d66",
+        repository="https://github.com/gcormier/MideaUART.git#26ee325fc144a3bf70adbb17f0e63975ae956abd",
     )
