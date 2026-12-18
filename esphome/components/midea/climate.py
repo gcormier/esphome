@@ -71,6 +71,7 @@ CONF_OUTDOOR_COIL_TEMPERATURE = "outdoor_coil_temperature"
 CONF_DISCHARGE_TEMPERATURE = "discharge_temperature"
 CONF_INDOOR_FAN_SPEED = "indoor_fan_speed"
 CONF_OUTDOOR_FAN_SPEED = "outdoor_fan_speed"
+CONF_DEFROST_PHASE = "defrost_phase"
 # Run data sensors: any of them turns on the 0xC1 group queries (every 30 s)
 TELEMETRY_SENSORS = {
     CONF_COMPRESSOR_FREQUENCY: "set_compressor_frequency_sensor",
@@ -81,6 +82,7 @@ TELEMETRY_SENSORS = {
     CONF_DISCHARGE_TEMPERATURE: "set_discharge_temperature_sensor",
     CONF_INDOOR_FAN_SPEED: "set_indoor_fan_speed_sensor",
     CONF_OUTDOOR_FAN_SPEED: "set_outdoor_fan_speed_sensor",
+    CONF_DEFROST_PHASE: "set_defrost_phase_sensor",
 }
 CONF_DISPLAY_CONTROL = "display_control"
 CONF_POWER_FORMAT = "power_format"
@@ -292,6 +294,12 @@ CONFIG_SCHEMA = cv.All(
                 accuracy_decimals=0,
                 state_class=STATE_CLASS_MEASUREMENT,
             ),
+            # 0xC1 group 0x45 byte 10: 0 when not defrosting, nonzero (phase 1..3 on some units) when defrosting
+            cv.Optional(CONF_DEFROST_PHASE): sensor.sensor_schema(
+                icon="mdi:snowflake-melt",
+                accuracy_decimals=0,
+                state_class=STATE_CLASS_MEASUREMENT,
+            ),
         }
     )
     .extend(uart.UART_DEVICE_SCHEMA)
@@ -430,5 +438,5 @@ async def to_code(config):
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/gcormier/MideaUART.git#babca8131838869c919cd3d820dcf2df3b56c7f3",
+        repository="https://github.com/gcormier/MideaUART.git#4592ce843a8f6ef27c52a81c3b5c02a1e7657d66",
     )

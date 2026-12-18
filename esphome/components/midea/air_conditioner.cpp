@@ -119,6 +119,7 @@ void AirConditioner::on_status_change() {
   set_sensor(this->discharge_temperature_sensor_, telemetry.dischargeTemp);
   set_sensor(this->indoor_fan_speed_sensor_, telemetry.indoorFanSpeed);
   set_sensor(this->outdoor_fan_speed_sensor_, telemetry.outdoorFanSpeed);
+  set_sensor(this->defrost_phase_sensor_, telemetry.defrostPhase);
   if (this->follow_me_active_binary_sensor_ != nullptr)
     this->follow_me_active_binary_sensor_->publish_state(this->base_.getFollowMe());
   if (this->display_state_binary_sensor_ != nullptr)

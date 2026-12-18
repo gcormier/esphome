@@ -49,6 +49,7 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   SUB_SENSOR(discharge_temperature)
   SUB_SENSOR(indoor_fan_speed)
   SUB_SENSOR(outdoor_fan_speed)
+  SUB_SENSOR(defrost_phase)
   SUB_BINARY_SENSOR(follow_me_active)
   SUB_BINARY_SENSOR(display_state)
   SUB_SWITCH(purifier)
